@@ -11,6 +11,10 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { Toaster } from "@/components/ui/sonner";
+import { PinLock } from "@/components/PinLock";
+import { useStore } from "@/lib/store";
+import { useState } from "react";
 
 function NotFoundComponent() {
   return (
@@ -76,15 +80,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { title: "Budgetly — Smart Finance for Indian Families" },
+      { name: "description", content: "Track income, expenses, wallets, budgets and savings in Indian Rupees. Offline-first, private, and beautifully simple." },
+      { name: "author", content: "Budgetly" },
+      { name: "theme-color", content: "#7c3aed" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Budgetly" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      { property: "og:title", content: "Budgetly — Smart Finance for Indian Families" },
+      { property: "og:description", content: "Track income, expenses, wallets, budgets and savings in ₹ — offline, private, beautiful." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
       {
@@ -92,6 +99,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "apple-touch-icon", href: "/icon-512.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
   shellComponent: RootShell,
@@ -116,11 +125,15 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pinEnabled = useStore((s) => s.settings.pinEnabled);
+  const pin = useStore((s) => s.settings.pin);
+  const [unlocked, setUnlocked] = useState(false);
+  const locked = pinEnabled && pin.length === 4 && !unlocked;
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      {locked ? <PinLock onUnlock={() => setUnlocked(true)} /> : <Outlet />}
+      <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );
 }
