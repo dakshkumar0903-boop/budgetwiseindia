@@ -89,9 +89,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "apple-mobile-web-app-title", content: "Budgetly" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { property: "og:title", content: "Budgetly — Smart Finance for Indian Families" },
-      { property: "og:description", content: "Track income, expenses, wallets, budgets and savings in ₹ — offline, private, beautiful." },
+      { property: "og:description", content: "Track income, expenses, wallets, budgets and savings in Indian Rupees. Offline-first, private, and beautifully simple." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Budgetly — Smart Finance for Indian Families" },
+      { name: "twitter:description", content: "Track income, expenses, wallets, budgets and savings in Indian Rupees. Offline-first, private, and beautifully simple." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/ef1402d4-39c9-4bc9-9244-377e1a1344ad/id-preview-b47957e8--6a978bbc-8f47-4903-87c6-efaad6633e2c.lovable.app-1785123653694.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/ef1402d4-39c9-4bc9-9244-377e1a1344ad/id-preview-b47957e8--6a978bbc-8f47-4903-87c6-efaad6633e2c.lovable.app-1785123653694.png" },
     ],
     links: [
       {

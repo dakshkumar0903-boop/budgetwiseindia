@@ -13,7 +13,7 @@ export const Route = createFileRoute("/")({
       { title: "Budgetly — Smart Finance for Indian Families" },
       { name: "description", content: "Track income, expenses, wallets, budgets and savings in Indian Rupees. Offline-first, private, and beautifully simple." },
       { property: "og:title", content: "Budgetly — Smart Finance for Indian Families" },
-      { property: "og:description", content: "Track income, expenses, wallets, budgets and savings in ₹ — offline, private, beautiful." },
+      { property: "og:description", content: "Track income, expenses, wallets, budgets and savings in Indian Rupees. Offline-first, private, and beautifully simple." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
