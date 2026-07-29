@@ -26,7 +26,7 @@ export function PinLock({ onUnlock }: { onUnlock: () => void }) {
         <Lock className="h-8 w-8 text-primary-foreground" />
       </div>
       <h1 className="text-xl font-bold mt-4">Enter PIN</h1>
-      <p className="text-sm text-muted-foreground">Unlock Budgetly</p>
+      <p className="text-sm text-muted-foreground">Unlock BudgetWise India</p>
       <div className="flex gap-3 mt-6">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className={`h-4 w-4 rounded-full border-2 transition-all ${entry.length > i ? "bg-primary border-primary" : err ? "border-expense" : "border-muted-foreground/40"}`} />
