@@ -2,20 +2,23 @@ import { useState } from "react";
 import { useStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Lock } from "lucide-react";
+import { hashPin, safeEqual } from "@/lib/pin";
 
 export function PinLock({ onUnlock }: { onUnlock: () => void }) {
-  const pin = useStore((s) => s.settings.pin);
+  const pinHash = useStore((s) => s.settings.pinHash);
+  const pinSalt = useStore((s) => s.settings.pinSalt);
   const [entry, setEntry] = useState("");
   const [err, setErr] = useState(false);
 
-  const press = (d: string) => {
+  const press = async (d: string) => {
     setErr(false);
     if (d === "back") return setEntry((e) => e.slice(0, -1));
     if (entry.length >= 4) return;
     const next = entry + d;
     setEntry(next);
     if (next.length === 4) {
-      if (next === pin) onUnlock();
+      const candidate = await hashPin(next, pinSalt);
+      if (safeEqual(candidate, pinHash)) onUnlock();
       else { setErr(true); setTimeout(() => setEntry(""), 400); }
     }
   };

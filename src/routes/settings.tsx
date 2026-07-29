@@ -8,6 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Download, Moon, Sun, RefreshCw, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { hashPin, randomSalt } from "@/lib/pin";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: "Settings — Budgetly" }, { name: "description", content: "Budgets, theme, PIN lock and data export." }] }),
@@ -16,6 +18,22 @@ export const Route = createFileRoute("/settings")({
 
 function SettingsPage() {
   const { settings, setSettings, txns, wallets, goals, resetAll, startNewMonth } = useStore();
+  const [pinDraft, setPinDraft] = useState("");
+
+  const savePin = async () => {
+    if (pinDraft.length !== 4) { toast.error("Enter 4 digits"); return; }
+    const salt = randomSalt();
+    const hash = await hashPin(pinDraft, salt);
+    setSettings({ pinHash: hash, pinSalt: salt });
+    setPinDraft("");
+    toast.success("PIN set");
+  };
+
+  const clearPin = () => {
+    setSettings({ pinHash: "", pinSalt: "", pinEnabled: false });
+    setPinDraft("");
+    toast.success("PIN removed");
+  };
 
   const exportCSV = () => {
     const rows = [["Date", "Kind", "Category", "Amount", "Wallet", "Notes"]];
@@ -73,15 +91,28 @@ function SettingsPage() {
             <ShieldCheck className="h-5 w-5 text-primary" />
             <div>
               <p className="font-medium">App PIN lock</p>
-              <p className="text-xs text-muted-foreground">Protect access with a 4-digit PIN</p>
+              <p className="text-xs text-muted-foreground">Basic screen lock — data on this device is not encrypted</p>
             </div>
           </div>
           <Switch checked={settings.pinEnabled} onCheckedChange={(v) => setSettings({ pinEnabled: v })} />
         </div>
         {settings.pinEnabled && (
-          <div>
-            <Label>PIN (4 digits)</Label>
-            <Input maxLength={4} value={settings.pin} onChange={(e) => setSettings({ pin: e.target.value.replace(/\D/g, "").slice(0, 4) })} inputMode="numeric" />
+          <div className="space-y-2">
+            <Label>{settings.pinHash ? "Change PIN (4 digits)" : "Set PIN (4 digits)"}</Label>
+            <Input
+              type="password"
+              maxLength={4}
+              value={pinDraft}
+              onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, "").slice(0, 4))}
+              inputMode="numeric"
+              placeholder="••••"
+            />
+            <div className="flex gap-2">
+              <Button onClick={savePin} className="rounded-xl">{settings.pinHash ? "Update PIN" : "Save PIN"}</Button>
+              {settings.pinHash && (
+                <Button variant="outline" onClick={clearPin} className="rounded-xl">Remove PIN</Button>
+              )}
+            </div>
           </div>
         )}
       </Card>

@@ -35,7 +35,8 @@ export interface Settings {
   monthlyBudget: number;
   theme: "light" | "dark";
   pinEnabled: boolean;
-  pin: string;
+  pinHash: string;
+  pinSalt: string;
   currentMonth: string; // YYYY-MM
 }
 
@@ -110,7 +111,8 @@ export const useStore = create<BudgetlyState>()(
         monthlyBudget: 20000,
         theme: "light",
         pinEnabled: false,
-        pin: "",
+        pinHash: "",
+        pinSalt: "",
         currentMonth: new Date().toISOString().slice(0, 7),
       },
       hydrated: false,
