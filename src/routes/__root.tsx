@@ -130,9 +130,9 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pinEnabled = useStore((s) => s.settings.pinEnabled);
-  const pin = useStore((s) => s.settings.pin);
+  const pinHash = useStore((s) => s.settings.pinHash);
   const [unlocked, setUnlocked] = useState(false);
-  const locked = pinEnabled && pin.length === 4 && !unlocked;
+  const locked = pinEnabled && pinHash.length > 0 && !unlocked;
 
   return (
     <QueryClientProvider client={queryClient}>
