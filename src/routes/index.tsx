@@ -10,9 +10,9 @@ import { ArrowDownRight, ArrowUpRight, TrendingUp, Wallet as WalletIcon } from "
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Budgetly — Smart Finance for Indian Families" },
+      { title: "BudgetWise India — Smart Finance for Indian Families" },
       { name: "description", content: "Track income, expenses, wallets, budgets and savings in Indian Rupees. Offline-first, private, and beautifully simple." },
-      { property: "og:title", content: "Budgetly — Smart Finance for Indian Families" },
+      { property: "og:title", content: "BudgetWise India — Smart Finance for Indian Families" },
       { property: "og:description", content: "Track income, expenses, wallets, budgets and savings in Indian Rupees. Offline-first, private, and beautifully simple." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -37,8 +37,8 @@ function Home() {
   return (
     <AppShell>
       <header className="mb-6 pt-2">
-        <p className="text-xs uppercase tracking-widest text-muted-foreground">Budgetly</p>
-        <h1 className="text-2xl font-bold mt-1">Good day 👋</h1>
+        <p className="text-xs uppercase tracking-widest text-muted-foreground">BudgetWise India</p>
+        <h1 className="text-2xl font-bold mt-1">Spend wisely 👋</h1>
       </header>
 
       <div className="bg-gradient-primary rounded-3xl p-6 shadow-soft text-primary-foreground relative overflow-hidden">
