@@ -306,26 +306,26 @@ export const useStore = create<BudgetlyState>()((set, get) => ({
     const userId = get().userId;
     set((s) => ({ settings: { ...s.settings, ...patch } }));
     if (!userId) return;
-    const row: Record<string, unknown> = {};
+    const row: Record<string, any> = {};
     if (patch.dailyBudget !== undefined) row.daily_budget = patch.dailyBudget;
     if (patch.monthlyBudget !== undefined) row.monthly_budget = patch.monthlyBudget;
     if (patch.theme !== undefined) row.theme = patch.theme;
     if (patch.pinEnabled !== undefined) row.pin_enabled = patch.pinEnabled;
     if (patch.pinHash !== undefined) row.pin_hash = patch.pinHash;
     if (patch.pinSalt !== undefined) row.pin_salt = patch.pinSalt;
-    if (Object.keys(row).length) await supabase.from("profiles").update(row).eq("id", userId);
+    if (Object.keys(row).length) await supabase.from("profiles").update(row as never).eq("id", userId);
   },
 
   setProfile: async (patch) => {
     const userId = get().userId;
     if (!userId) return;
     set((s) => ({ profile: s.profile ? { ...s.profile, ...patch } : s.profile }));
-    const row: Record<string, unknown> = {};
+    const row: Record<string, any> = {};
     if (patch.fullName !== undefined) row.full_name = patch.fullName;
     if (patch.avatarUrl !== undefined) row.avatar_url = patch.avatarUrl;
     if (patch.currency !== undefined) row.currency = patch.currency;
     if (patch.onboarded !== undefined) row.onboarded = patch.onboarded;
-    if (Object.keys(row).length) await supabase.from("profiles").update(row).eq("id", userId);
+    if (Object.keys(row).length) await supabase.from("profiles").update(row as never).eq("id", userId);
   },
 
   startNewMonth: () => set((s) => ({ settings: { ...s.settings, currentMonth: new Date().toISOString().slice(0, 7) } })),
