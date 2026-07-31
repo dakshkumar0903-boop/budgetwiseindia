@@ -15,6 +15,10 @@ import { Toaster } from "@/components/ui/sonner";
 import { PinLock } from "@/components/PinLock";
 import { useStore } from "@/lib/store";
 import { useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Onboarding } from "@/components/Onboarding";
+import { Loader2 } from "lucide-react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 
 function NotFoundComponent() {
   return (
@@ -129,15 +133,94 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const pinEnabled = useStore((s) => s.settings.pinEnabled);
-  const pinHash = useStore((s) => s.settings.pinHash);
-  const [unlocked, setUnlocked] = useState(false);
-  const locked = pinEnabled && pinHash.length > 0 && !unlocked;
-
   return (
     <QueryClientProvider client={queryClient}>
-      {locked ? <PinLock onUnlock={() => setUnlocked(true)} /> : <Outlet />}
+      <AuthGate />
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
+  );
+}
+
+const PUBLIC_ROUTES = ["/auth", "/reset-password"];
+
+function AuthGate() {
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (r) => r.location.pathname });
+  const isPublic = PUBLIC_ROUTES.includes(pathname);
+
+  const loadAll = useStore((s) => s.loadAll);
+  const subscribeRealtime = useStore((s) => s.subscribeRealtime);
+  const clear = useStore((s) => s.clear);
+  const hydrated = useStore((s) => s.hydrated);
+  const profile = useStore((s) => s.profile);
+  const pinEnabled = useStore((s) => s.settings.pinEnabled);
+  const pinHash = useStore((s) => s.settings.pinHash);
+
+  const [checked, setChecked] = useState(false);
+  const [session, setSession] = useState<boolean>(false);
+  const [unlocked, setUnlocked] = useState(false);
+
+  useEffect(() => {
+    let unsubRealtime: (() => void) | undefined;
+
+    const apply = async (userId: string | null) => {
+      unsubRealtime?.();
+      unsubRealtime = undefined;
+      if (userId) {
+        setSession(true);
+        await loadAll(userId);
+        unsubRealtime = subscribeRealtime(userId);
+      } else {
+        setSession(false);
+        clear();
+      }
+      setChecked(true);
+    };
+
+    supabase.auth.getSession().then(({ data }) => apply(data.session?.user.id ?? null));
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
+        apply(s?.user.id ?? null);
+      }
+    });
+
+    return () => {
+      sub.subscription.unsubscribe();
+      unsubRealtime?.();
+    };
+  }, [loadAll, subscribeRealtime, clear]);
+
+  useEffect(() => {
+    if (checked && !session && !isPublic) navigate({ to: "/auth" });
+  }, [checked, session, isPublic, navigate]);
+
+  if (isPublic) return <Outlet />;
+
+  if (!checked || (session && !hydrated)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (pinEnabled && pinHash.length > 0 && !unlocked) {
+    return <PinLock onUnlock={() => setUnlocked(true)} />;
+  }
+
+  return (
+    <>
+      <Outlet />
+      {profile && !profile.onboarded && <Onboarding />}
+    </>
   );
 }

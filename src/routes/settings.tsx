@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
 import { useStore } from "@/lib/store";
 import { AppShell } from "@/components/AppShell";
 import { Card } from "@/components/ui/card";
@@ -7,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Download, Moon, Sun, RefreshCw, ShieldCheck } from "lucide-react";
+import { Download, Moon, Sun, RefreshCw, ShieldCheck, ChevronRight, LogOut } from "lucide-react";
 import { useState } from "react";
 import { hashPin, randomSalt } from "@/lib/pin";
 
@@ -18,6 +19,8 @@ export const Route = createFileRoute("/settings")({
 
 function SettingsPage() {
   const { settings, setSettings, txns, wallets, goals, resetAll, startNewMonth } = useStore();
+  const profile = useStore((s) => s.profile);
+  const navigate = useNavigate();
   const [pinDraft, setPinDraft] = useState("");
 
   const savePin = async () => {
@@ -61,7 +64,20 @@ function SettingsPage() {
   return (
     <AppShell>
       <h1 className="text-2xl font-bold mt-2">Settings</h1>
-      <p className="text-sm text-muted-foreground">Personalise your Budgetly</p>
+      <p className="text-sm text-muted-foreground">Personalise your BudgetWise India</p>
+
+      <Link to="/profile" className="block mt-4">
+        <Card className="p-4 rounded-2xl shadow-card flex items-center gap-3">
+          <div className="h-11 w-11 rounded-full bg-gradient-primary flex items-center justify-center text-primary-foreground font-semibold">
+            {(profile?.fullName || profile?.email || "U").slice(0, 1).toUpperCase()}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-medium truncate">{profile?.fullName || "Your profile"}</p>
+            <p className="text-xs text-muted-foreground truncate">{profile?.email}</p>
+          </div>
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </Card>
+      </Link>
 
       <Card className="mt-4 p-5 rounded-2xl shadow-card space-y-4">
         <p className="font-semibold">Budgets</p>
@@ -131,7 +147,15 @@ function SettingsPage() {
         </Button>
       </Card>
 
-      <p className="text-center text-xs text-muted-foreground mt-6 mb-2">Budgetly · offline-first · your data stays on this device</p>
+      <Button
+        variant="outline"
+        onClick={async () => { await supabase.auth.signOut(); navigate({ to: "/auth", replace: true }); }}
+        className="mt-4 w-full h-12 rounded-xl text-expense"
+      >
+        <LogOut className="h-4 w-4 mr-2" /> Log out
+      </Button>
+
+      <p className="text-center text-xs text-muted-foreground mt-6 mb-2">BudgetWise India · securely synced to your account</p>
     </AppShell>
   );
 }
