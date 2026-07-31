@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { supabase } from "@/integrations/supabase/client";
 
-export type WalletType = "cash" | "bank" | "upi";
+export type WalletType = "cash" | "bank" | "upi" | "other";
 export interface Wallet {
   id: string;
   name: string;
@@ -18,6 +18,7 @@ export interface Transaction {
   category: string;
   walletId: string;
   notes?: string;
+  receiptUrl?: string;
   createdAt: number;
 }
 
@@ -40,6 +41,16 @@ export interface Settings {
   currentMonth: string; // YYYY-MM
 }
 
+export interface Profile {
+  id: string;
+  fullName: string;
+  email: string;
+  avatarUrl: string | null;
+  currency: string;
+  onboarded: boolean;
+  createdAt: string;
+}
+
 export const DEFAULT_EXPENSE_CATEGORIES = [
   "Food", "Groceries", "Milk", "Vegetables", "Restaurant", "Tea & Snacks",
   "Rent", "Electricity", "Water Bill", "Gas Cylinder", "Internet", "Mobile Recharge",
@@ -60,6 +71,9 @@ export const DEFAULT_SAVINGS_CATEGORIES = [
 ];
 
 interface BudgetlyState {
+  userId: string | null;
+  profile: Profile | null;
+  loading: boolean;
   wallets: Wallet[];
   txns: Transaction[];
   goals: SavingsGoal[];
@@ -69,124 +83,262 @@ interface BudgetlyState {
   settings: Settings;
   hydrated: boolean;
 
-  addWallet: (w: Omit<Wallet, "id">) => void;
-  updateWallet: (id: string, patch: Partial<Wallet>) => void;
-  deleteWallet: (id: string) => void;
+  loadAll: (userId: string) => Promise<void>;
+  subscribeRealtime: (userId: string) => () => void;
+  clear: () => void;
 
-  addTxn: (t: Omit<Transaction, "id" | "createdAt">) => void;
-  deleteTxn: (id: string) => void;
+  addWallet: (w: Omit<Wallet, "id">) => Promise<void>;
+  updateWallet: (id: string, patch: Partial<Wallet>) => Promise<void>;
+  deleteWallet: (id: string) => Promise<void>;
 
-  addGoal: (g: Omit<SavingsGoal, "id" | "createdAt" | "saved">) => void;
-  addToGoal: (id: string, amt: number) => void;
-  deleteGoal: (id: string) => void;
+  addTxn: (t: Omit<Transaction, "id" | "createdAt">) => Promise<void>;
+  deleteTxn: (id: string) => Promise<void>;
 
-  addCategory: (kind: "expense" | "income" | "savings", name: string) => void;
-  removeCategory: (kind: "expense" | "income" | "savings", name: string) => void;
+  addGoal: (g: Omit<SavingsGoal, "id" | "createdAt" | "saved">) => Promise<void>;
+  addToGoal: (id: string, amt: number) => Promise<void>;
+  deleteGoal: (id: string) => Promise<void>;
 
-  setSettings: (patch: Partial<Settings>) => void;
+  addCategory: (kind: "expense" | "income" | "savings", name: string) => Promise<void>;
+  removeCategory: (kind: "expense" | "income" | "savings", name: string) => Promise<void>;
+
+  setSettings: (patch: Partial<Settings>) => Promise<void>;
+  setProfile: (patch: Partial<Pick<Profile, "fullName" | "avatarUrl" | "currency" | "onboarded">>) => Promise<void>;
   startNewMonth: () => void;
-  resetAll: () => void;
+  resetAll: () => Promise<void>;
 }
 
-const uid = () => Math.random().toString(36).slice(2, 10);
+const defaultSettings: Settings = {
+  dailyBudget: 500,
+  monthlyBudget: 20000,
+  theme: "light",
+  pinEnabled: false,
+  pinHash: "",
+  pinSalt: "",
+  currentMonth: new Date().toISOString().slice(0, 7),
+};
 
-const seedWallets: Wallet[] = [
-  { id: uid(), name: "Cash", type: "cash", balance: 2000 },
-  { id: uid(), name: "SBI Bank", type: "bank", balance: 18000 },
-  { id: uid(), name: "HDFC Bank", type: "bank", balance: 7500 },
-  { id: uid(), name: "UPI", type: "upi", balance: 1500 },
-];
+const mapWallet = (r: any): Wallet => ({ id: r.id, name: r.name, type: r.type as WalletType, balance: Number(r.balance) });
+const mapTxn = (r: any): Transaction => ({
+  id: r.id,
+  kind: r.kind as TxnKind,
+  amount: Number(r.amount),
+  date: r.date,
+  category: r.category,
+  walletId: r.wallet_id ?? "",
+  notes: r.notes ?? undefined,
+  receiptUrl: r.receipt_url ?? undefined,
+  createdAt: new Date(r.created_at).getTime(),
+});
+const mapGoal = (r: any): SavingsGoal => ({
+  id: r.id, name: r.name, category: r.category,
+  target: Number(r.target), saved: Number(r.saved),
+  createdAt: new Date(r.created_at).getTime(),
+});
 
-export const useStore = create<BudgetlyState>()(
-  persist(
-    (set, get) => ({
-      wallets: seedWallets,
-      txns: [],
-      goals: [],
+export const useStore = create<BudgetlyState>()((set, get) => ({
+  userId: null,
+  profile: null,
+  loading: true,
+  wallets: [],
+  txns: [],
+  goals: [],
+  expenseCategories: DEFAULT_EXPENSE_CATEGORIES,
+  incomeCategories: DEFAULT_INCOME_CATEGORIES,
+  savingsCategories: DEFAULT_SAVINGS_CATEGORIES,
+  settings: defaultSettings,
+  hydrated: false,
+
+  clear: () =>
+    set({
+      userId: null, profile: null, loading: false, wallets: [], txns: [], goals: [],
       expenseCategories: DEFAULT_EXPENSE_CATEGORIES,
       incomeCategories: DEFAULT_INCOME_CATEGORIES,
       savingsCategories: DEFAULT_SAVINGS_CATEGORIES,
-      settings: {
-        dailyBudget: 500,
-        monthlyBudget: 20000,
-        theme: "light",
-        pinEnabled: false,
-        pinHash: "",
-        pinSalt: "",
-        currentMonth: new Date().toISOString().slice(0, 7),
-      },
-      hydrated: false,
-
-      addWallet: (w) => set((s) => ({ wallets: [...s.wallets, { ...w, id: uid() }] })),
-      updateWallet: (id, patch) =>
-        set((s) => ({ wallets: s.wallets.map((w) => (w.id === id ? { ...w, ...patch } : w)) })),
-      deleteWallet: (id) => set((s) => ({ wallets: s.wallets.filter((w) => w.id !== id) })),
-
-      addTxn: (t) => {
-        const txn: Transaction = { ...t, id: uid(), createdAt: Date.now() };
-        set((s) => ({
-          txns: [txn, ...s.txns],
-          wallets: s.wallets.map((w) =>
-            w.id === t.walletId
-              ? { ...w, balance: w.balance + (t.kind === "income" ? t.amount : -t.amount) }
-              : w
-          ),
-        }));
-      },
-      deleteTxn: (id) => {
-        const t = get().txns.find((x) => x.id === id);
-        if (!t) return;
-        set((s) => ({
-          txns: s.txns.filter((x) => x.id !== id),
-          wallets: s.wallets.map((w) =>
-            w.id === t.walletId
-              ? { ...w, balance: w.balance - (t.kind === "income" ? t.amount : -t.amount) }
-              : w
-          ),
-        }));
-      },
-
-      addGoal: (g) =>
-        set((s) => ({
-          goals: [...s.goals, { ...g, id: uid(), saved: 0, createdAt: Date.now() }],
-        })),
-      addToGoal: (id, amt) =>
-        set((s) => ({
-          goals: s.goals.map((g) => (g.id === id ? { ...g, saved: g.saved + amt } : g)),
-        })),
-      deleteGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id) })),
-
-      addCategory: (kind, name) =>
-        set((s) => {
-          const key = `${kind}Categories` as const;
-          const list = kind === "expense" ? s.expenseCategories : kind === "income" ? s.incomeCategories : s.savingsCategories;
-          if (list.includes(name)) return s;
-          return { [key]: [...list, name] } as any;
-        }),
-      removeCategory: (kind, name) =>
-        set((s) => {
-          const key = `${kind}Categories` as const;
-          const list = kind === "expense" ? s.expenseCategories : kind === "income" ? s.incomeCategories : s.savingsCategories;
-          return { [key]: list.filter((n) => n !== name) } as any;
-        }),
-
-      setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
-      startNewMonth: () => set((s) => ({ settings: { ...s.settings, currentMonth: new Date().toISOString().slice(0, 7) } })),
-      resetAll: () =>
-        set(() => ({
-          wallets: seedWallets,
-          txns: [],
-          goals: [],
-          expenseCategories: DEFAULT_EXPENSE_CATEGORIES,
-          incomeCategories: DEFAULT_INCOME_CATEGORIES,
-          savingsCategories: DEFAULT_SAVINGS_CATEGORIES,
-        })),
+      settings: defaultSettings, hydrated: true,
     }),
-    {
-      name: "budgetly-v1",
-      onRehydrateStorage: () => (state) => {
-        if (state) state.hydrated = true;
-      },
+
+  loadAll: async (userId) => {
+    set({ userId, loading: true });
+    const [p, w, t, g, c] = await Promise.all([
+      supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      supabase.from("wallets").select("*").order("created_at"),
+      supabase.from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1000),
+      supabase.from("goals").select("*").order("created_at"),
+      supabase.from("categories").select("*"),
+    ]);
+
+    const prof: any = p.data;
+    const custom = (c.data ?? []) as any[];
+    const merge = (kind: string, base: string[]) => {
+      const hidden = custom.filter((x) => x.kind === kind && x.hidden).map((x) => x.name);
+      const extra = custom.filter((x) => x.kind === kind && !x.hidden).map((x) => x.name);
+      return [...base.filter((n) => !hidden.includes(n)), ...extra.filter((n) => !base.includes(n))];
+    };
+
+    set({
+      loading: false,
+      hydrated: true,
+      profile: prof
+        ? {
+            id: prof.id, fullName: prof.full_name, email: prof.email,
+            avatarUrl: prof.avatar_url, currency: prof.currency,
+            onboarded: prof.onboarded, createdAt: prof.created_at,
+          }
+        : null,
+      settings: prof
+        ? {
+            dailyBudget: Number(prof.daily_budget),
+            monthlyBudget: Number(prof.monthly_budget),
+            theme: prof.theme === "dark" ? "dark" : "light",
+            pinEnabled: prof.pin_enabled,
+            pinHash: prof.pin_hash ?? "",
+            pinSalt: prof.pin_salt ?? "",
+            currentMonth: new Date().toISOString().slice(0, 7),
+          }
+        : defaultSettings,
+      wallets: (w.data ?? []).map(mapWallet),
+      txns: (t.data ?? []).map(mapTxn),
+      goals: (g.data ?? []).map(mapGoal),
+      expenseCategories: merge("expense", DEFAULT_EXPENSE_CATEGORIES),
+      incomeCategories: merge("income", DEFAULT_INCOME_CATEGORIES),
+      savingsCategories: merge("savings", DEFAULT_SAVINGS_CATEGORIES),
+    });
+  },
+
+  subscribeRealtime: (userId) => {
+    const refresh = () => get().loadAll(userId);
+    const channel = supabase
+      .channel(`budgetwise-${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "wallets", filter: `user_id=eq.${userId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "transactions", filter: `user_id=eq.${userId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "goals", filter: `user_id=eq.${userId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "categories", filter: `user_id=eq.${userId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "profiles", filter: `id=eq.${userId}` }, refresh)
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  },
+
+  addWallet: async (w) => {
+    const userId = get().userId;
+    if (!userId) return;
+    const { data } = await supabase.from("wallets").insert({ user_id: userId, name: w.name, type: w.type, balance: w.balance }).select().single();
+    if (data) set((s) => ({ wallets: [...s.wallets, mapWallet(data)] }));
+  },
+  updateWallet: async (id, patch) => {
+    set((s) => ({ wallets: s.wallets.map((w) => (w.id === id ? { ...w, ...patch } : w)) }));
+    await supabase.from("wallets").update({ name: patch.name, type: patch.type, balance: patch.balance }).eq("id", id);
+  },
+  deleteWallet: async (id) => {
+    set((s) => ({ wallets: s.wallets.filter((w) => w.id !== id) }));
+    await supabase.from("wallets").delete().eq("id", id);
+  },
+
+  addTxn: async (t) => {
+    const userId = get().userId;
+    if (!userId) return;
+    const { data } = await supabase
+      .from("transactions")
+      .insert({
+        user_id: userId, kind: t.kind, amount: t.amount, date: t.date,
+        category: t.category, wallet_id: t.walletId || null,
+        notes: t.notes ?? null, receipt_url: t.receiptUrl ?? null,
+      })
+      .select()
+      .single();
+    if (!data) return;
+    const wallet = get().wallets.find((w) => w.id === t.walletId);
+    if (wallet) {
+      const balance = wallet.balance + (t.kind === "income" ? t.amount : -t.amount);
+      await supabase.from("wallets").update({ balance }).eq("id", wallet.id);
+      set((s) => ({ wallets: s.wallets.map((w) => (w.id === wallet.id ? { ...w, balance } : w)) }));
     }
-  )
-);
+    set((s) => ({ txns: [mapTxn(data), ...s.txns] }));
+  },
+  deleteTxn: async (id) => {
+    const t = get().txns.find((x) => x.id === id);
+    if (!t) return;
+    set((s) => ({ txns: s.txns.filter((x) => x.id !== id) }));
+    await supabase.from("transactions").delete().eq("id", id);
+    const wallet = get().wallets.find((w) => w.id === t.walletId);
+    if (wallet) {
+      const balance = wallet.balance - (t.kind === "income" ? t.amount : -t.amount);
+      await supabase.from("wallets").update({ balance }).eq("id", wallet.id);
+      set((s) => ({ wallets: s.wallets.map((w) => (w.id === wallet.id ? { ...w, balance } : w)) }));
+    }
+  },
+
+  addGoal: async (g) => {
+    const userId = get().userId;
+    if (!userId) return;
+    const { data } = await supabase.from("goals").insert({ user_id: userId, name: g.name, category: g.category, target: g.target }).select().single();
+    if (data) set((s) => ({ goals: [...s.goals, mapGoal(data)] }));
+  },
+  addToGoal: async (id, amt) => {
+    const g = get().goals.find((x) => x.id === id);
+    if (!g) return;
+    const saved = g.saved + amt;
+    set((s) => ({ goals: s.goals.map((x) => (x.id === id ? { ...x, saved } : x)) }));
+    await supabase.from("goals").update({ saved }).eq("id", id);
+  },
+  deleteGoal: async (id) => {
+    set((s) => ({ goals: s.goals.filter((g) => g.id !== id) }));
+    await supabase.from("goals").delete().eq("id", id);
+  },
+
+  addCategory: async (kind, name) => {
+    const userId = get().userId;
+    if (!userId) return;
+    const key = `${kind}Categories` as "expenseCategories" | "incomeCategories" | "savingsCategories";
+    const list = get()[key];
+    if (list.includes(name)) return;
+    set({ [key]: [...list, name] } as any);
+    await supabase.from("categories").upsert({ user_id: userId, kind, name, hidden: false }, { onConflict: "user_id,kind,name" });
+  },
+  removeCategory: async (kind, name) => {
+    const userId = get().userId;
+    if (!userId) return;
+    const key = `${kind}Categories` as "expenseCategories" | "incomeCategories" | "savingsCategories";
+    set({ [key]: get()[key].filter((n) => n !== name) } as any);
+    await supabase.from("categories").upsert({ user_id: userId, kind, name, hidden: true }, { onConflict: "user_id,kind,name" });
+  },
+
+  setSettings: async (patch) => {
+    const userId = get().userId;
+    set((s) => ({ settings: { ...s.settings, ...patch } }));
+    if (!userId) return;
+    const row: Record<string, unknown> = {};
+    if (patch.dailyBudget !== undefined) row.daily_budget = patch.dailyBudget;
+    if (patch.monthlyBudget !== undefined) row.monthly_budget = patch.monthlyBudget;
+    if (patch.theme !== undefined) row.theme = patch.theme;
+    if (patch.pinEnabled !== undefined) row.pin_enabled = patch.pinEnabled;
+    if (patch.pinHash !== undefined) row.pin_hash = patch.pinHash;
+    if (patch.pinSalt !== undefined) row.pin_salt = patch.pinSalt;
+    if (Object.keys(row).length) await supabase.from("profiles").update(row).eq("id", userId);
+  },
+
+  setProfile: async (patch) => {
+    const userId = get().userId;
+    if (!userId) return;
+    set((s) => ({ profile: s.profile ? { ...s.profile, ...patch } : s.profile }));
+    const row: Record<string, unknown> = {};
+    if (patch.fullName !== undefined) row.full_name = patch.fullName;
+    if (patch.avatarUrl !== undefined) row.avatar_url = patch.avatarUrl;
+    if (patch.currency !== undefined) row.currency = patch.currency;
+    if (patch.onboarded !== undefined) row.onboarded = patch.onboarded;
+    if (Object.keys(row).length) await supabase.from("profiles").update(row).eq("id", userId);
+  },
+
+  startNewMonth: () => set((s) => ({ settings: { ...s.settings, currentMonth: new Date().toISOString().slice(0, 7) } })),
+
+  resetAll: async () => {
+    const userId = get().userId;
+    if (!userId) return;
+    await Promise.all([
+      supabase.from("transactions").delete().eq("user_id", userId),
+      supabase.from("goals").delete().eq("user_id", userId),
+      supabase.from("categories").delete().eq("user_id", userId),
+    ]);
+    await supabase.from("wallets").update({ balance: 0 }).eq("user_id", userId);
+    await get().loadAll(userId);
+  },
+}));
