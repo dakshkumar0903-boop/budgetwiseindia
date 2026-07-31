@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Download, Moon, Sun, RefreshCw, ShieldCheck, UserRound, ChevronRight, LogOut } from "lucide-react";
+import { Download, Moon, Sun, RefreshCw, ShieldCheck, ChevronRight, LogOut } from "lucide-react";
 import { useState } from "react";
 import { hashPin, randomSalt } from "@/lib/pin";
 
