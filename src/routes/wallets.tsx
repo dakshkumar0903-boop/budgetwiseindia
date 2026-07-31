@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Banknote, Landmark, Smartphone, Plus, Trash2 } from "lucide-react";
+import { Banknote, Landmark, Smartphone, Package, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/wallets")({
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/wallets")({
   component: Wallets,
 });
 
-const iconFor = (t: WalletType) => (t === "cash" ? Banknote : t === "bank" ? Landmark : Smartphone);
+const iconFor = (t: WalletType) => (t === "cash" ? Banknote : t === "bank" ? Landmark : t === "upi" ? Smartphone : Package);
 
 function Wallets() {
   const { wallets, addWallet, deleteWallet } = useStore();
@@ -82,10 +82,11 @@ function Wallets() {
               <Label>Type</Label>
               <Select value={type} onValueChange={(v) => setType(v as WalletType)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="cash">Cash</SelectItem>
-                  <SelectItem value="bank">Bank</SelectItem>
-                  <SelectItem value="upi">UPI</SelectItem>
+                <SelectContent className="rounded-xl bg-popover">
+                  <SelectItem value="cash">💸 Cash</SelectItem>
+                  <SelectItem value="upi">📱 UPI</SelectItem>
+                  <SelectItem value="bank">🏦 Bank / Debit / Credit Card</SelectItem>
+                  <SelectItem value="other">📦 Others</SelectItem>
                 </SelectContent>
               </Select>
             </div>

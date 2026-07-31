@@ -11,6 +11,8 @@ import { todayISO } from "@/lib/format";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 
+const WALLET_EMOJI: Record<string, string> = { cash: "💸", upi: "📱", bank: "🏦", other: "📦" };
+
 export function AddTxnDialog({ trigger, defaultKind = "expense" }: { trigger?: React.ReactNode; defaultKind?: "income" | "expense" }) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<"income" | "expense">(defaultKind);
@@ -26,12 +28,13 @@ export function AddTxnDialog({ trigger, defaultKind = "expense" }: { trigger?: R
   const addTxn = useStore((s) => s.addTxn);
   const cats = kind === "expense" ? expenseCategories : incomeCategories;
 
-  const submit = () => {
+  const submit = async () => {
     const amt = parseFloat(amount);
     if (!amt || amt <= 0) return toast.error("Enter a valid amount");
     if (!category) return toast.error("Pick a category");
-    if (!walletId) return toast.error("Pick a wallet");
-    addTxn({ kind, amount: amt, date, category, walletId, notes: notes.trim() || undefined });
+    if (!walletId) return toast.error("Select a wallet");
+    if (!date) return toast.error("Pick a date");
+    await addTxn({ kind, amount: amt, date, category, walletId, notes: notes.trim() || undefined });
     toast.success(`${kind === "income" ? "Income" : "Expense"} added`);
     setAmount(""); setCategory(""); setNotes(""); setOpen(false);
   };
@@ -45,7 +48,7 @@ export function AddTxnDialog({ trigger, defaultKind = "expense" }: { trigger?: R
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="rounded-2xl">
+      <DialogContent className="rounded-2xl animate-in fade-in zoom-in-95 duration-200">
         <DialogHeader><DialogTitle>Add Transaction</DialogTitle></DialogHeader>
         <Tabs value={kind} onValueChange={(v) => setKind(v as any)}>
           <TabsList className="grid grid-cols-2 w-full">
@@ -66,9 +69,17 @@ export function AddTxnDialog({ trigger, defaultKind = "expense" }: { trigger?: R
             <div>
               <Label>Wallet</Label>
               <Select value={walletId} onValueChange={setWalletId}>
-                <SelectTrigger><SelectValue placeholder="Pick" /></SelectTrigger>
-                <SelectContent>
-                  {wallets.map((w) => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}
+                <SelectTrigger className="rounded-xl"><SelectValue placeholder="Select wallet" /></SelectTrigger>
+                <SelectContent className="rounded-xl max-h-64 bg-popover">
+                  {wallets.length === 0 ? (
+                    <div className="px-3 py-2 text-sm text-muted-foreground">No wallets yet</div>
+                  ) : (
+                    wallets.map((w) => (
+                      <SelectItem key={w.id} value={w.id}>
+                        <span className="mr-1.5">{WALLET_EMOJI[w.type] ?? "📦"}</span>{w.name}
+                      </SelectItem>
+                    ))
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -76,8 +87,8 @@ export function AddTxnDialog({ trigger, defaultKind = "expense" }: { trigger?: R
           <div>
             <Label>Category</Label>
             <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger><SelectValue placeholder="Pick a category" /></SelectTrigger>
-              <SelectContent className="max-h-64">
+              <SelectTrigger className="rounded-xl"><SelectValue placeholder="Pick a category" /></SelectTrigger>
+              <SelectContent className="max-h-64 rounded-xl bg-popover">
                 {cats.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
               </SelectContent>
             </Select>
