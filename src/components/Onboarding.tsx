@@ -3,17 +3,15 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useStore } from "@/lib/store";
 import { toast } from "sonner";
-import { ArrowRight, Check, Loader2, PartyPopper, X } from "lucide-react";
+import { ArrowRight, Check, Loader2, Minus, PartyPopper, Plus, X } from "lucide-react";
 
-const STEPS = 4;
+const STEPS = 2;
 
 export function Onboarding() {
   const setSettings = useStore((s) => s.setSettings);
   const setProfile = useStore((s) => s.setProfile);
-  const addWallet = useStore((s) => s.addWallet);
   const userId = useStore((s) => s.userId);
   const welcomeKey = userId ? `bw-welcome-seen-${userId}` : null;
   const [showWelcome, setShowWelcome] = useState(() => {
@@ -22,11 +20,8 @@ export function Onboarding() {
   });
   const [closing, setClosing] = useState(false);
   const [step, setStep] = useState(1);
-  const [daily, setDaily] = useState("500");
-  const [monthly, setMonthly] = useState("20000");
-  const [currency, setCurrency] = useState("INR");
-  const [walletName, setWalletName] = useState("");
-  const [walletType, setWalletType] = useState("cash");
+  const [daily, setDaily] = useState("");
+  const [monthly, setMonthly] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -45,15 +40,16 @@ export function Onboarding() {
   }, [showWelcome]);
 
   const next = async () => {
-    if (step === 1 && (!daily || parseFloat(daily) <= 0)) return toast.error("Enter a daily budget above ₹0");
-    if (step === 2 && (!monthly || parseFloat(monthly) <= 0)) return toast.error("Enter a monthly budget above ₹0");
-    if (step < STEPS) return setStep(step + 1);
+    if (step === 1) {
+      if (!daily || parseFloat(daily) <= 0) return toast.error("Enter a daily budget above ₹0");
+      return setStep(2);
+    }
+    if (!monthly || parseFloat(monthly) <= 0) return toast.error("Enter a monthly budget above ₹0");
 
     setBusy(true);
     try {
       await setSettings({ dailyBudget: parseFloat(daily), monthlyBudget: parseFloat(monthly) });
-      if (walletName.trim()) await addWallet({ name: walletName.trim(), type: walletType as any, balance: 0 });
-      await setProfile({ currency, onboarded: true });
+      await setProfile({ currency: "INR", onboarded: true });
       setDone(true);
       toast.success("You're all set! 🎉");
     } catch {
@@ -86,7 +82,7 @@ export function Onboarding() {
               <PartyPopper className="h-8 w-8 text-primary-foreground" />
             </div>
             <h2 className="mt-4 text-xl font-bold">Welcome to BudgetWise India 🎉</h2>
-            <p className="mt-2 text-sm text-muted-foreground">Let's personalize your budgeting experience.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Your account is ready. Let's set up your budget.</p>
           </div>
         </DialogContent>
       </Dialog>
@@ -103,62 +99,58 @@ export function Onboarding() {
         </div>
 
         <div key={step} className="animate-in fade-in slide-in-from-right-3 duration-300">
-          {step === 1 && (
-            <Step title="Set your daily budget" hint="How much do you plan to spend per day?">
-              <Label className="text-xs text-muted-foreground">Daily budget (₹)</Label>
-              <Input type="number" inputMode="decimal" value={daily} onChange={(e) => setDaily(e.target.value)} className="h-14 text-2xl font-bold rounded-xl mt-1" />
+          {step === 1 ? (
+            <Step title="Set Your Daily Budget" hint="How much do you plan to spend per day?">
+              <AmountInput label="Daily budget (₹)" value={daily} onChange={setDaily} placeholder="e.g. 500" />
             </Step>
-          )}
-
-          {step === 2 && (
-            <Step title="Set your monthly budget" hint="Your total spending limit for the month.">
-              <Label className="text-xs text-muted-foreground">Monthly budget (₹)</Label>
-              <Input type="number" inputMode="decimal" value={monthly} onChange={(e) => setMonthly(e.target.value)} className="h-14 text-2xl font-bold rounded-xl mt-1" />
-            </Step>
-          )}
-
-          {step === 3 && (
-            <Step title="Preferred currency" hint="Indian Rupee is the default.">
-              <Select value={currency} onValueChange={setCurrency}>
-                <SelectTrigger className="h-12 rounded-xl"><SelectValue /></SelectTrigger>
-                <SelectContent className="rounded-xl">
-                  <SelectItem value="INR">₹ Indian Rupee (INR)</SelectItem>
-                  <SelectItem value="USD">$ US Dollar (USD)</SelectItem>
-                  <SelectItem value="EUR">€ Euro (EUR)</SelectItem>
-                  <SelectItem value="GBP">£ British Pound (GBP)</SelectItem>
-                </SelectContent>
-              </Select>
-            </Step>
-          )}
-
-          {step === 4 && (
-            <Step title="Create your first wallet" hint="Optional — you already have Cash, UPI, Bank/Card and Others.">
-              <Label className="text-xs text-muted-foreground">Wallet name</Label>
-              <Input value={walletName} onChange={(e) => setWalletName(e.target.value)} placeholder="e.g. SBI Savings" className="h-12 rounded-xl mt-1" />
-              <Label className="text-xs text-muted-foreground mt-3 block">Wallet type</Label>
-              <Select value={walletType} onValueChange={setWalletType}>
-                <SelectTrigger className="h-12 rounded-xl mt-1"><SelectValue /></SelectTrigger>
-                <SelectContent className="rounded-xl">
-                  <SelectItem value="cash">💸 Cash</SelectItem>
-                  <SelectItem value="upi">📱 UPI</SelectItem>
-                  <SelectItem value="bank">🏦 Bank / Debit / Credit Card</SelectItem>
-                  <SelectItem value="other">📦 Others</SelectItem>
-                </SelectContent>
-              </Select>
+          ) : (
+            <Step title="Set Your Monthly Budget" hint="Your total spending limit for the month.">
+              <AmountInput label="Monthly budget (₹)" value={monthly} onChange={setMonthly} placeholder="e.g. 20000" />
             </Step>
           )}
         </div>
 
         <Button onClick={next} disabled={busy} className="w-full h-12 rounded-xl bg-gradient-primary text-primary-foreground mt-2">
           {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-          {step === STEPS ? "Finish setup" : "Continue"}
+          OK / Continue
           {step === STEPS ? <Check className="h-4 w-4 ml-2" /> : <ArrowRight className="h-4 w-4 ml-2" />}
         </Button>
-        {step > 1 && step < STEPS && (
-          <button onClick={() => setStep(step - 1)} className="text-xs text-muted-foreground">Back</button>
+        {step > 1 && (
+          <button onClick={() => setStep(1)} className="text-xs text-muted-foreground">Back</button>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function AmountInput({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const bump = (delta: number) => {
+    const n = parseFloat(value);
+    const base = Number.isFinite(n) ? n : 0;
+    onChange(String(Math.max(0, base + delta)));
+  };
+  return (
+    <div>
+      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <div className="flex items-center gap-2 mt-1">
+        <button type="button" aria-label="Decrease by 10" onClick={() => bump(-10)} className="h-12 w-12 shrink-0 rounded-xl border flex items-center justify-center hover:bg-muted active:scale-95 transition">
+          <Minus className="h-4 w-4" />
+        </button>
+        <Input
+          type="number"
+          inputMode="numeric"
+          step={10}
+          min={0}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-14 text-2xl font-bold rounded-xl text-center"
+        />
+        <button type="button" aria-label="Increase by 10" onClick={() => bump(10)} className="h-12 w-12 shrink-0 rounded-xl border flex items-center justify-center hover:bg-muted active:scale-95 transition">
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
   );
 }
 
