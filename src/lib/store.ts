@@ -208,7 +208,7 @@ export const useStore = create<BudgetlyState>()((set, get) => ({
   subscribeRealtime: (userId) => {
     const refresh = () => get().loadAll(userId);
     const channel = supabase
-      .channel(`budgetwise-${userId}`)
+      .channel(`budgetwise-${userId}-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "wallets", filter: `user_id=eq.${userId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "transactions", filter: `user_id=eq.${userId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "goals", filter: `user_id=eq.${userId}` }, refresh)
