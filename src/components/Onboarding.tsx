@@ -101,19 +101,19 @@ export function Onboarding() {
         <div key={step} className="animate-in fade-in slide-in-from-right-3 duration-300">
           {step === 1 ? (
             <Step title="Set Your Daily Budget" hint="How much do you plan to spend per day?">
-              <AmountInput label="Daily budget (₹)" value={daily} onChange={setDaily} placeholder="e.g. 500" />
+              <AmountInput label="Daily budget (₹)" value={daily} onChange={setDaily} placeholder="e.g. 500" onSubmit={next} />
             </Step>
           ) : (
-            <Step title="Set Your Monthly Budget" hint="Your total spending limit for the month.">
-              <AmountInput label="Monthly budget (₹)" value={monthly} onChange={setMonthly} placeholder="e.g. 20000" />
+            <Step title="Set Your Monthly Budget" hint="How much do you plan to spend per month?">
+              <AmountInput label="Monthly budget (₹)" value={monthly} onChange={setMonthly} placeholder="e.g. 20000" onSubmit={next} />
             </Step>
           )}
         </div>
 
-        <Button onClick={next} disabled={busy} className="w-full h-12 rounded-xl bg-gradient-primary text-primary-foreground mt-2">
+        <Button onClick={next} disabled={busy} className="w-full h-14 rounded-xl bg-gradient-primary text-primary-foreground text-base font-semibold shadow-soft mt-3">
           {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-          OK / Continue
-          {step === STEPS ? <Check className="h-4 w-4 ml-2" /> : <ArrowRight className="h-4 w-4 ml-2" />}
+          {step === STEPS ? "Finish" : "Next"}
+          {step === STEPS ? <Check className="h-5 w-5 ml-2" /> : <ArrowRight className="h-5 w-5 ml-2" />}
         </Button>
         {step > 1 && (
           <button onClick={() => setStep(1)} className="text-xs text-muted-foreground">Back</button>
@@ -123,7 +123,7 @@ export function Onboarding() {
   );
 }
 
-function AmountInput({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
+function AmountInput({ label, value, onChange, placeholder, onSubmit }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; onSubmit?: () => void }) {
   const bump = (delta: number) => {
     const n = parseFloat(value);
     const base = Number.isFinite(n) ? n : 0;
@@ -144,7 +144,14 @@ function AmountInput({ label, value, onChange, placeholder }: { label: string; v
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="h-14 text-2xl font-bold rounded-xl text-center"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onSubmit?.();
+            }
+          }}
+          autoFocus
+          className="h-14 text-2xl font-bold rounded-xl text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-inner-spin-button]:m-0"
         />
         <button type="button" aria-label="Increase by 10" onClick={() => bump(10)} className="h-12 w-12 shrink-0 rounded-xl border flex items-center justify-center hover:bg-muted active:scale-95 transition">
           <Plus className="h-4 w-4" />
