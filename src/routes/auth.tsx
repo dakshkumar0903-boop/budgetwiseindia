@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Loader2, Mail, Lock, User as UserIcon, Wallet } from "lucide-react";
+import { Loader2, Mail, Lock, User as UserIcon, Wallet, Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 
 export const Route = createFileRoute("/auth")({
@@ -31,6 +31,17 @@ const signUpSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters").max(72),
 });
 
+function friendlyAuthError(message: string) {
+  const m = message.toLowerCase();
+  if (m.includes("already registered") || m.includes("already exists") || m.includes("user already"))
+    return "An account with this email already exists. Try signing in instead.";
+  if (m.includes("invalid login credentials")) return "Incorrect email or password.";
+  if (m.includes("email not confirmed")) return "Please confirm your email before signing in.";
+  if (m.includes("password")) return "Password must meet the required security requirements.";
+  if (m.includes("email")) return "Please enter a valid email address.";
+  return "Unable to create your account. Please try again.";
+}
+
 type Mode = "signin" | "signup" | "forgot";
 
 function AuthPage() {
@@ -42,6 +53,8 @@ function AuthPage() {
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<null | "verify" | "reset">(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -89,8 +102,9 @@ function AuthPage() {
         },
       });
       setBusy(false);
-      if (error) return toast.error(error.message);
+      if (error) return toast.error(friendlyAuthError(error.message));
       if (!data.session) { setSent("verify"); return; }
+      toast.success("Account created successfully! 🎉");
       navigate({ to: "/" });
       return;
     }
@@ -99,7 +113,7 @@ function AuthPage() {
     setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(friendlyAuthError(error.message));
     toast.success("Welcome back!");
     navigate({ to: "/" });
   };
@@ -156,11 +170,17 @@ function AuthPage() {
                   <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="pl-9 h-12 rounded-xl" />
                 </Field>
                 <Field icon={<Lock className="h-4 w-4" />} label="Password">
-                  <Input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="pl-9 h-12 rounded-xl" />
+                  <Input type={showPassword ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} placeholder="••••••••" className="pl-9 pr-11 h-12 rounded-xl" />
+                  <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </Field>
                 {mode === "signup" && (
                   <Field icon={<Lock className="h-4 w-4" />} label="Confirm password">
-                    <Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="••••••••" className="pl-9 h-12 rounded-xl" />
+                    <Input type={showConfirm ? "text" : "password"} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} placeholder="••••••••" className="pl-9 pr-11 h-12 rounded-xl" />
+                    <button type="button" onClick={() => setShowConfirm((v) => !v)} aria-label={showConfirm ? "Hide password" : "Show password"} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                      {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                   </Field>
                 )}
 
@@ -170,9 +190,9 @@ function AuthPage() {
                   </button>
                 )}
 
-                <Button onClick={submit} disabled={busy} className="w-full h-12 rounded-xl bg-gradient-primary text-primary-foreground">
+                <Button type="button" onClick={submit} disabled={busy} className="w-full h-12 rounded-xl bg-gradient-primary text-primary-foreground">
                   {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  {mode === "signup" ? "Create account" : "Sign in"}
+                  {mode === "signup" ? "Sign Up" : "Sign in"}
                 </Button>
 
                 <div className="relative py-1">
