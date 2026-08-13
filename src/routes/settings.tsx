@@ -82,10 +82,6 @@ function SettingsPage() {
       <Card className="mt-4 p-5 rounded-2xl shadow-card space-y-4">
         <p className="font-semibold">Budgets</p>
         <div>
-          <Label>Daily budget (₹)</Label>
-          <Input type="number" value={settings.dailyBudget} onChange={(e) => setSettings({ dailyBudget: parseFloat(e.target.value) || 0 })} />
-        </div>
-        <div>
           <Label>Monthly budget (₹)</Label>
           <Input type="number" value={settings.monthlyBudget} onChange={(e) => setSettings({ monthlyBudget: parseFloat(e.target.value) || 0 })} />
         </div>
