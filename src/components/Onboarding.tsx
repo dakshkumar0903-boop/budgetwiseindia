@@ -7,8 +7,6 @@ import { useStore } from "@/lib/store";
 import { toast } from "sonner";
 import { ArrowRight, Check, Loader2, Minus, PartyPopper, Plus, X } from "lucide-react";
 
-const STEPS = 2;
-
 export function Onboarding() {
   const setSettings = useStore((s) => s.setSettings);
   const setProfile = useStore((s) => s.setProfile);
@@ -19,8 +17,6 @@ export function Onboarding() {
     return window.localStorage.getItem(welcomeKey) !== "1";
   });
   const [closing, setClosing] = useState(false);
-  const [step, setStep] = useState(1);
-  const [daily, setDaily] = useState("");
   const [monthly, setMonthly] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -40,15 +36,11 @@ export function Onboarding() {
   }, [showWelcome]);
 
   const next = async () => {
-    if (step === 1) {
-      if (!daily || parseFloat(daily) <= 0) return toast.error("Enter a daily budget above ₹0");
-      return setStep(2);
-    }
     if (!monthly || parseFloat(monthly) <= 0) return toast.error("Enter a monthly budget above ₹0");
 
     setBusy(true);
     try {
-      await setSettings({ dailyBudget: parseFloat(daily), monthlyBudget: parseFloat(monthly) });
+      await setSettings({ monthlyBudget: parseFloat(monthly) });
       await setProfile({ currency: "INR", onboarded: true });
       setDone(true);
       toast.success("You're all set! 🎉");
@@ -92,29 +84,12 @@ export function Onboarding() {
   return (
     <Dialog open>
       <DialogContent className="rounded-3xl max-w-sm max-h-[90dvh] overflow-y-auto [&>button]:hidden" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
-        <div className="flex gap-1.5 mb-1">
-          {Array.from({ length: STEPS }).map((_, i) => (
-            <div key={i} className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${i < step ? "bg-primary" : "bg-muted"}`} />
-          ))}
+        <div className="animate-in fade-in slide-in-from-right-3 duration-300">
+          <Step title="Set Your Monthly Budget" hint="How much do you plan to spend per month?">
+            <AmountInput label="Monthly budget (₹)" value={monthly} onChange={setMonthly} placeholder="e.g. 20000" onSubmit={next} />
+            <NextButton onClick={next} busy={busy} last />
+          </Step>
         </div>
-
-        <div key={step} className="animate-in fade-in slide-in-from-right-3 duration-300">
-          {step === 1 ? (
-            <Step title="Set Your Daily Budget" hint="How much do you plan to spend per day?">
-              <AmountInput label="Daily budget (₹)" value={daily} onChange={setDaily} placeholder="e.g. 500" onSubmit={next} />
-              <NextButton onClick={next} busy={busy} last={false} />
-            </Step>
-          ) : (
-            <Step title="Set Your Monthly Budget" hint="How much do you plan to spend per month?">
-              <AmountInput label="Monthly budget (₹)" value={monthly} onChange={setMonthly} placeholder="e.g. 20000" onSubmit={next} />
-              <NextButton onClick={next} busy={busy} last />
-            </Step>
-          )}
-        </div>
-
-        {step > 1 && (
-          <button onClick={() => setStep(1)} className="text-xs text-muted-foreground mx-auto">Back</button>
-        )}
       </DialogContent>
     </Dialog>
   );
