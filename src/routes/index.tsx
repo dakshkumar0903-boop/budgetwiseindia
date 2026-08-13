@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useStore } from "@/lib/store";
-import { fmtINR, isToday, isThisMonth } from "@/lib/format";
+import { fmtINR, isThisMonth } from "@/lib/format";
 import { AppShell } from "@/components/AppShell";
 import { AddTxnDialog } from "@/components/AddTxnDialog";
 import { Card } from "@/components/ui/card";
@@ -28,9 +28,7 @@ function Home() {
   const income = monthTxns.filter((t) => t.kind === "income").reduce((s, t) => s + t.amount, 0);
   const expense = monthTxns.filter((t) => t.kind === "expense").reduce((s, t) => s + t.amount, 0);
   const savings = goals.reduce((s, g) => s + g.saved, 0);
-  const remaining = income - expense;
-  const todayExp = txns.filter((t) => t.kind === "expense" && isToday(t.date)).reduce((s, t) => s + t.amount, 0);
-  const dailyPct = settings.dailyBudget ? Math.min(100, (todayExp / settings.dailyBudget) * 100) : 0;
+  const budgetLeft = Math.max(0, settings.monthlyBudget - expense);
   const monthlyPct = settings.monthlyBudget ? Math.min(100, (expense / settings.monthlyBudget) * 100) : 0;
   const recent = txns.slice(0, 5);
 
@@ -55,24 +53,22 @@ function Home() {
 
       <div className="grid grid-cols-2 gap-3 mt-4">
         <StatCard tone="income" label="Savings" value={fmtINR(savings)} icon={<TrendingUp className="h-5 w-5" />} />
-        <StatCard tone="secondary" label="Remaining" value={fmtINR(remaining)} icon={<WalletIcon className="h-5 w-5" />} />
+        <StatCard tone="secondary" label="Budget left" value={fmtINR(budgetLeft)} icon={<WalletIcon className="h-5 w-5" />} />
       </div>
 
       <Card className="mt-4 p-5 rounded-2xl shadow-card">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-medium">Today's budget</p>
-          <p className="text-sm text-muted-foreground">{fmtINR(todayExp)} / {fmtINR(settings.dailyBudget)}</p>
-        </div>
-        <Progress value={dailyPct} className="mt-3 h-2" />
-        {todayExp > settings.dailyBudget && settings.dailyBudget > 0 && (
-          <p className="mt-2 text-xs text-expense font-medium">Over by {fmtINR(todayExp - settings.dailyBudget)}</p>
-        )}
-        <div className="mt-5 flex items-center justify-between">
-          <p className="text-sm font-medium">This month</p>
+          <p className="text-sm font-medium">Monthly budget</p>
           <p className="text-sm text-muted-foreground">{fmtINR(expense)} / {fmtINR(settings.monthlyBudget)}</p>
         </div>
         <Progress value={monthlyPct} className="mt-3 h-2" />
-        <p className="mt-2 text-xs text-muted-foreground">{monthlyPct.toFixed(0)}% used</p>
+        <div className="mt-2 flex items-center justify-between text-xs">
+          <span className="text-muted-foreground">Spent {fmtINR(expense)} · Remaining {fmtINR(budgetLeft)}</span>
+          <span className="font-medium">{monthlyPct.toFixed(0)}% used</span>
+        </div>
+        {expense > settings.monthlyBudget && settings.monthlyBudget > 0 && (
+          <p className="mt-2 text-xs text-expense font-medium">Over budget by {fmtINR(expense - settings.monthlyBudget)}</p>
+        )}
       </Card>
 
       <section className="mt-6">
