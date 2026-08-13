@@ -32,7 +32,6 @@ export interface SavingsGoal {
 }
 
 export interface Settings {
-  dailyBudget: number;
   monthlyBudget: number;
   theme: "light" | "dark";
   pinEnabled: boolean;
@@ -49,6 +48,26 @@ export interface Profile {
   currency: string;
   onboarded: boolean;
   createdAt: string;
+}
+
+export interface Loan {
+  id: string;
+  lender: string;
+  amount: number;
+  dateTaken: string;
+  duration?: string;
+  interest?: string;
+  reason?: string;
+  createdAt: number;
+}
+
+export interface LoanRepayment {
+  id: string;
+  loanId: string;
+  amount: number;
+  date: string;
+  notes?: string;
+  createdAt: number;
 }
 
 export const DEFAULT_EXPENSE_CATEGORIES = [
@@ -77,6 +96,8 @@ interface BudgetlyState {
   wallets: Wallet[];
   txns: Transaction[];
   goals: SavingsGoal[];
+  loans: Loan[];
+  repayments: LoanRepayment[];
   expenseCategories: string[];
   incomeCategories: string[];
   savingsCategories: string[];
@@ -92,7 +113,14 @@ interface BudgetlyState {
   deleteWallet: (id: string) => Promise<void>;
 
   addTxn: (t: Omit<Transaction, "id" | "createdAt">) => Promise<void>;
+  updateTxn: (id: string, patch: Partial<Omit<Transaction, "id" | "createdAt">>) => Promise<void>;
   deleteTxn: (id: string) => Promise<void>;
+
+  addLoan: (l: Omit<Loan, "id" | "createdAt">) => Promise<void>;
+  updateLoan: (id: string, patch: Partial<Omit<Loan, "id" | "createdAt">>) => Promise<void>;
+  deleteLoan: (id: string) => Promise<void>;
+  addRepayment: (r: Omit<LoanRepayment, "id" | "createdAt">) => Promise<void>;
+  deleteRepayment: (id: string) => Promise<void>;
 
   addGoal: (g: Omit<SavingsGoal, "id" | "createdAt" | "saved">) => Promise<void>;
   addToGoal: (id: string, amt: number) => Promise<void>;
@@ -108,7 +136,6 @@ interface BudgetlyState {
 }
 
 const defaultSettings: Settings = {
-  dailyBudget: 500,
   monthlyBudget: 20000,
   theme: "light",
   pinEnabled: false,
@@ -134,6 +161,15 @@ const mapGoal = (r: any): SavingsGoal => ({
   target: Number(r.target), saved: Number(r.saved),
   createdAt: new Date(r.created_at).getTime(),
 });
+const mapLoan = (r: any): Loan => ({
+  id: r.id, lender: r.lender, amount: Number(r.amount), dateTaken: r.date_taken,
+  duration: r.duration ?? undefined, interest: r.interest ?? undefined,
+  reason: r.reason ?? undefined, createdAt: new Date(r.created_at).getTime(),
+});
+const mapRepayment = (r: any): LoanRepayment => ({
+  id: r.id, loanId: r.loan_id, amount: Number(r.amount), date: r.date,
+  notes: r.notes ?? undefined, createdAt: new Date(r.created_at).getTime(),
+});
 
 export const useStore = create<BudgetlyState>()((set, get) => ({
   userId: null,
@@ -142,6 +178,8 @@ export const useStore = create<BudgetlyState>()((set, get) => ({
   wallets: [],
   txns: [],
   goals: [],
+  loans: [],
+  repayments: [],
   expenseCategories: DEFAULT_EXPENSE_CATEGORIES,
   incomeCategories: DEFAULT_INCOME_CATEGORIES,
   savingsCategories: DEFAULT_SAVINGS_CATEGORIES,
@@ -151,6 +189,7 @@ export const useStore = create<BudgetlyState>()((set, get) => ({
   clear: () =>
     set({
       userId: null, profile: null, loading: false, wallets: [], txns: [], goals: [],
+      loans: [], repayments: [],
       expenseCategories: DEFAULT_EXPENSE_CATEGORIES,
       incomeCategories: DEFAULT_INCOME_CATEGORIES,
       savingsCategories: DEFAULT_SAVINGS_CATEGORIES,
@@ -159,12 +198,14 @@ export const useStore = create<BudgetlyState>()((set, get) => ({
 
   loadAll: async (userId) => {
     set({ userId, loading: true });
-    const [p, w, t, g, c] = await Promise.all([
+    const [p, w, t, g, c, l, rp] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
       supabase.from("wallets").select("*").order("created_at"),
       supabase.from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1000),
       supabase.from("goals").select("*").order("created_at"),
       supabase.from("categories").select("*"),
+      supabase.from("loans").select("*").order("date_taken", { ascending: false }),
+      supabase.from("loan_repayments").select("*").order("date", { ascending: false }),
     ]);
 
     const prof: any = p.data;
@@ -187,7 +228,6 @@ export const useStore = create<BudgetlyState>()((set, get) => ({
         : null,
       settings: prof
         ? {
-            dailyBudget: Number(prof.daily_budget),
             monthlyBudget: Number(prof.monthly_budget),
             theme: prof.theme === "dark" ? "dark" : "light",
             pinEnabled: prof.pin_enabled,
@@ -199,6 +239,8 @@ export const useStore = create<BudgetlyState>()((set, get) => ({
       wallets: (w.data ?? []).map(mapWallet),
       txns: (t.data ?? []).map(mapTxn),
       goals: (g.data ?? []).map(mapGoal),
+      loans: (l.data ?? []).map(mapLoan),
+      repayments: (rp.data ?? []).map(mapRepayment),
       expenseCategories: merge("expense", DEFAULT_EXPENSE_CATEGORIES),
       incomeCategories: merge("income", DEFAULT_INCOME_CATEGORIES),
       savingsCategories: merge("savings", DEFAULT_SAVINGS_CATEGORIES),
@@ -212,6 +254,8 @@ export const useStore = create<BudgetlyState>()((set, get) => ({
       .on("postgres_changes", { event: "*", schema: "public", table: "wallets", filter: `user_id=eq.${userId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "transactions", filter: `user_id=eq.${userId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "goals", filter: `user_id=eq.${userId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "loans", filter: `user_id=eq.${userId}` }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "loan_repayments", filter: `user_id=eq.${userId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "categories", filter: `user_id=eq.${userId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles", filter: `id=eq.${userId}` }, refresh)
       .subscribe();
@@ -254,6 +298,73 @@ export const useStore = create<BudgetlyState>()((set, get) => ({
     }
     set((s) => ({ txns: [mapTxn(data), ...s.txns] }));
   },
+  updateTxn: async (id, patch) => {
+    const prev = get().txns.find((x) => x.id === id);
+    if (!prev) return;
+    const next = { ...prev, ...patch };
+    const row: Record<string, any> = {};
+    if (patch.kind !== undefined) row.kind = patch.kind;
+    if (patch.amount !== undefined) row.amount = patch.amount;
+    if (patch.date !== undefined) row.date = patch.date;
+    if (patch.category !== undefined) row.category = patch.category;
+    if (patch.walletId !== undefined) row.wallet_id = patch.walletId || null;
+    if (patch.notes !== undefined) row.notes = patch.notes ?? null;
+    if (patch.receiptUrl !== undefined) row.receipt_url = patch.receiptUrl ?? null;
+    set((s) => ({ txns: s.txns.map((x) => (x.id === id ? next : x)) }));
+    await supabase.from("transactions").update(row as never).eq("id", id);
+
+    // re-apply wallet balance deltas
+    const signed = (t: Transaction) => (t.kind === "income" ? t.amount : -t.amount);
+    const deltas = new Map<string, number>();
+    if (prev.walletId) deltas.set(prev.walletId, (deltas.get(prev.walletId) ?? 0) - signed(prev));
+    if (next.walletId) deltas.set(next.walletId, (deltas.get(next.walletId) ?? 0) + signed(next));
+    for (const [wid, delta] of deltas) {
+      if (!delta) continue;
+      const wallet = get().wallets.find((w) => w.id === wid);
+      if (!wallet) continue;
+      const balance = wallet.balance + delta;
+      await supabase.from("wallets").update({ balance }).eq("id", wid);
+      set((s) => ({ wallets: s.wallets.map((w) => (w.id === wid ? { ...w, balance } : w)) }));
+    }
+  },
+
+  addLoan: async (l) => {
+    const userId = get().userId;
+    if (!userId) return;
+    const { data } = await supabase.from("loans").insert({
+      user_id: userId, lender: l.lender, amount: l.amount, date_taken: l.dateTaken,
+      duration: l.duration ?? null, interest: l.interest ?? null, reason: l.reason ?? null,
+    }).select().single();
+    if (data) set((s) => ({ loans: [mapLoan(data), ...s.loans] }));
+  },
+  updateLoan: async (id, patch) => {
+    set((s) => ({ loans: s.loans.map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
+    const row: Record<string, any> = {};
+    if (patch.lender !== undefined) row.lender = patch.lender;
+    if (patch.amount !== undefined) row.amount = patch.amount;
+    if (patch.dateTaken !== undefined) row.date_taken = patch.dateTaken;
+    if (patch.duration !== undefined) row.duration = patch.duration ?? null;
+    if (patch.interest !== undefined) row.interest = patch.interest ?? null;
+    if (patch.reason !== undefined) row.reason = patch.reason ?? null;
+    if (Object.keys(row).length) await supabase.from("loans").update(row as never).eq("id", id);
+  },
+  deleteLoan: async (id) => {
+    set((s) => ({ loans: s.loans.filter((l) => l.id !== id), repayments: s.repayments.filter((r) => r.loanId !== id) }));
+    await supabase.from("loans").delete().eq("id", id);
+  },
+  addRepayment: async (r) => {
+    const userId = get().userId;
+    if (!userId) return;
+    const { data } = await supabase.from("loan_repayments").insert({
+      user_id: userId, loan_id: r.loanId, amount: r.amount, date: r.date, notes: r.notes ?? null,
+    }).select().single();
+    if (data) set((s) => ({ repayments: [mapRepayment(data), ...s.repayments] }));
+  },
+  deleteRepayment: async (id) => {
+    set((s) => ({ repayments: s.repayments.filter((r) => r.id !== id) }));
+    await supabase.from("loan_repayments").delete().eq("id", id);
+  },
+
   deleteTxn: async (id) => {
     const t = get().txns.find((x) => x.id === id);
     if (!t) return;
@@ -307,7 +418,6 @@ export const useStore = create<BudgetlyState>()((set, get) => ({
     set((s) => ({ settings: { ...s.settings, ...patch } }));
     if (!userId) return;
     const row: Record<string, any> = {};
-    if (patch.dailyBudget !== undefined) row.daily_budget = patch.dailyBudget;
     if (patch.monthlyBudget !== undefined) row.monthly_budget = patch.monthlyBudget;
     if (patch.theme !== undefined) row.theme = patch.theme;
     if (patch.pinEnabled !== undefined) row.pin_enabled = patch.pinEnabled;
