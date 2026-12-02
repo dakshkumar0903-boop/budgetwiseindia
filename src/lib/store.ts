@@ -136,7 +136,7 @@ interface BudgetlyState {
 }
 
 const defaultSettings: Settings = {
-  monthlyBudget: 20000,
+  monthlyBudget: 0,
   theme: "light",
   pinEnabled: false,
   pinHash: "",

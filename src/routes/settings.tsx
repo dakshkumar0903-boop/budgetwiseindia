@@ -7,13 +7,22 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { usePwaInstall } from "@/components/PwaInstallProvider";
 import { toast } from "sonner";
-import { Download, Moon, Sun, RefreshCw, ShieldCheck, ChevronRight, LogOut } from "lucide-react";
+import { Download, Moon, Sun, RefreshCw, ShieldCheck, ChevronRight, LogOut, Smartphone, Check } from "lucide-react";
 import { useState } from "react";
 import { hashPin, randomSalt } from "@/lib/pin";
 
 export const Route = createFileRoute("/settings")({
-  head: () => ({ meta: [{ title: "Settings — Budgetly" }, { name: "description", content: "Budgets, theme, PIN lock and data export." }] }),
+  head: () => ({ meta: [
+    { title: "Settings — BudgetWise India" },
+    { name: "description", content: "Manage BudgetWise India budgets, appearance, app lock and data exports." },
+    { property: "og:title", content: "Settings — BudgetWise India" },
+    { property: "og:description", content: "Manage BudgetWise India budgets, appearance, app lock and data exports." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: SettingsPage,
 });
 
@@ -21,7 +30,33 @@ function SettingsPage() {
   const { settings, setSettings, txns, wallets, goals, resetAll, startNewMonth } = useStore();
   const profile = useStore((s) => s.profile);
   const navigate = useNavigate();
+  const { canInstall, isInstalled, install } = usePwaInstall();
   const [pinDraft, setPinDraft] = useState("");
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
+  const [installInstructions, setInstallInstructions] = useState("");
+
+  const installApp = async () => {
+    if (isInstalled) return;
+    if (!canInstall) {
+      const browser = window.navigator.userAgent;
+      setInstallInstructions(
+        /Android/i.test(browser)
+          ? "Open BudgetWise India in Chrome, tap the ⋮ menu, then choose Install app or Add to Home screen."
+          : /iPhone|iPad|iPod/i.test(browser)
+            ? "Open BudgetWise India in Safari, tap Share, then choose Add to Home Screen."
+            : "Open your browser menu and choose Install app or Add to Home screen.",
+      );
+      setInstallHelpOpen(true);
+      return;
+    }
+
+    try {
+      const accepted = await install();
+      if (accepted) toast.success("BudgetWise India added to your home screen.");
+    } catch {
+      toast.error("Could not open the install prompt. Use your browser menu to install.");
+    }
+  };
 
   const savePin = async () => {
     if (pinDraft.length !== 4) { toast.error("Enter 4 digits"); return; }
@@ -78,6 +113,32 @@ function SettingsPage() {
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </Card>
       </Link>
+
+      <Card className="mt-4 p-4 rounded-2xl shadow-card">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 shrink-0 rounded-xl bg-accent text-accent-foreground flex items-center justify-center">
+              <Smartphone className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-medium">Install BudgetWise India</p>
+              <p className="text-xs text-muted-foreground">Add it to your home screen for a full-screen app experience.</p>
+            </div>
+          </div>
+          <Button type="button" variant="outline" onClick={installApp} disabled={isInstalled} className="w-full shrink-0 rounded-xl sm:w-auto">
+            {isInstalled ? <Check className="mr-2 h-4 w-4" /> : <Download className="mr-2 h-4 w-4" />}
+            {isInstalled ? "Installed" : "Install App"}
+          </Button>
+        </div>
+      </Card>
+
+      <Dialog open={installHelpOpen} onOpenChange={setInstallHelpOpen}>
+        <DialogContent className="max-w-sm rounded-2xl">
+          <DialogHeader><DialogTitle>Install BudgetWise India</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">{installInstructions}</p>
+          <Button type="button" variant="outline" onClick={() => setInstallHelpOpen(false)} className="w-full rounded-xl">Got it</Button>
+        </DialogContent>
+      </Dialog>
 
       <Card className="mt-4 p-5 rounded-2xl shadow-card space-y-4">
         <p className="font-semibold">Budgets</p>

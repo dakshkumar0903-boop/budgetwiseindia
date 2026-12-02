@@ -7,7 +7,14 @@ import { Card } from "@/components/ui/card";
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, LineChart, Line } from "recharts";
 
 export const Route = createFileRoute("/reports")({
-  head: () => ({ meta: [{ title: "Reports & Insights — Budgetly" }, { name: "description", content: "Charts and smart insights about your money." }] }),
+  head: () => ({ meta: [
+    { title: "Reports & Insights — BudgetWise India" },
+    { name: "description", content: "Review your BudgetWise India income, expenses, savings rate and spending trends." },
+    { property: "og:title", content: "Reports & Insights — BudgetWise India" },
+    { property: "og:description", content: "Review your BudgetWise India income, expenses, savings rate and spending trends." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: Reports,
 });
 

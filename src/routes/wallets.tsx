@@ -13,7 +13,14 @@ import { Banknote, Landmark, Smartphone, Package, Plus, Trash2 } from "lucide-re
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/wallets")({
-  head: () => ({ meta: [{ title: "Wallets — Budgetly" }, { name: "description", content: "Manage cash, bank accounts and UPI wallets." }] }),
+  head: () => ({ meta: [
+    { title: "Wallets — BudgetWise India" },
+    { name: "description", content: "Manage your cash, bank accounts and UPI balances in BudgetWise India." },
+    { property: "og:title", content: "Wallets — BudgetWise India" },
+    { property: "og:description", content: "Manage your cash, bank accounts and UPI balances in BudgetWise India." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: Wallets,
 });
 

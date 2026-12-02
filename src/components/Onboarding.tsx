@@ -17,7 +17,7 @@ export function Onboarding() {
     return window.localStorage.getItem(welcomeKey) !== "1";
   });
   const [closing, setClosing] = useState(false);
-  const [monthly, setMonthly] = useState("");
+  const [monthly, setMonthly] = useState("0");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -36,11 +36,12 @@ export function Onboarding() {
   }, [showWelcome]);
 
   const next = async () => {
-    if (!monthly || parseFloat(monthly) <= 0) return toast.error("Enter a monthly budget above ₹0");
+    const monthlyBudget = monthly.trim() === "" ? 0 : Number(monthly);
+    if (!Number.isFinite(monthlyBudget) || monthlyBudget < 0) return toast.error("Enter a valid monthly budget");
 
     setBusy(true);
     try {
-      await setSettings({ monthlyBudget: parseFloat(monthly) });
+      await setSettings({ monthlyBudget });
       await setProfile({ currency: "INR", onboarded: true });
       setDone(true);
       toast.success("You're all set! 🎉");

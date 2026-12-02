@@ -14,7 +14,14 @@ import { Plus, Trash2, PartyPopper } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/savings")({
-  head: () => ({ meta: [{ title: "Savings Goals — Budgetly" }, { name: "description", content: "Set and track savings goals with progress." }] }),
+  head: () => ({ meta: [
+    { title: "Savings Goals — BudgetWise India" },
+    { name: "description", content: "Create personal savings goals and track progress in BudgetWise India." },
+    { property: "og:title", content: "Savings Goals — BudgetWise India" },
+    { property: "og:description", content: "Create personal savings goals and track progress in BudgetWise India." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: Savings,
 });
 

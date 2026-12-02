@@ -11,7 +11,14 @@ import { Button } from "@/components/ui/button";
 import { ArrowUpRight, ArrowDownRight, Search, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/transactions")({
-  head: () => ({ meta: [{ title: "Transactions — Budgetly" }, { name: "description", content: "All your income and expenses in one place." }] }),
+  head: () => ({ meta: [
+    { title: "Transactions — BudgetWise India" },
+    { name: "description", content: "Review and search your BudgetWise India income and expense records." },
+    { property: "og:title", content: "Transactions — BudgetWise India" },
+    { property: "og:description", content: "Review and search your BudgetWise India income and expense records." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: Txns,
 });
 
