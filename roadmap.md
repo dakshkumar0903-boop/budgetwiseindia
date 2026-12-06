@@ -1,0 +1,3 @@
+- [x] Add Android-installable app metadata, valid branded icons, and a working Install App control.
+- [x] Start new accounts at zero with no seeded financial records while preserving existing accounts and isolation.
+- [x] Verify the onboarding, empty financial screens, install guidance, prompt handling, and icon responses.
